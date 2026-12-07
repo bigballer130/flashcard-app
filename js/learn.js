@@ -49,6 +49,34 @@
     return settings;
   }
 
+  // A short, soft two-note "tick" for a correct answer, made with Web Audio so it needs no sound file.
+  // The context is created on first use, which is always inside a click or key press, so browsers allow it.
+  let audioCtx = null;
+  function playTick() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = audioCtx || new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      [[1318.5, 0], [1975.5, 0.07]].forEach(([freq, delay]) => {   // E6 then B6
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const start = t0 + delay;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.18, start + 0.005);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.2);
+      });
+    } catch {
+      // Sound is a nicety; never let it break the question flow.
+    }
+  }
+
   function feedback(kind, iconName, ...content) {
     return h('div', { class: `feedback feedback--${kind}` },
       icon(iconName),
@@ -286,6 +314,7 @@
         grade(card, level, correct);
         screen.refresh();
         if (correct) {
+          playTick();
           live.append(feedback('good', 'check', pickOne(PRAISE)));
           autoAdvance(screen, next);
         } else {
@@ -357,6 +386,7 @@
         screen.refresh();
         if (result === 'correct') {
           lock('is-correct');
+          playTick();
           live.append(feedback('good', 'check', pickOne(PRAISE)));
           autoAdvance(screen, next);
         } else if (result === 'close') {
