@@ -351,7 +351,8 @@ function answerVariants(answer) {
 }
 
 // 'correct' — matches, ignoring case, punctuation and extra spaces
-// 'close'   — off by a small typo; count it as correct but show the right spelling
+// 'close'   — off by a small typo; Learn counts it as correct but shows the right spelling.
+//             Never given for answers containing digits (1932 vs 1933 is a different answer).
 // 'wrong'
 // `answer` may be a list of acceptable answers (question.answers).
 function gradeWritten(input, answer) {
@@ -360,6 +361,7 @@ function gradeWritten(input, answer) {
   const variants = [].concat(answer).flatMap(answerVariants);
   if (variants.includes(given)) return 'correct';
   for (const v of variants) {
+    if (/\p{N}/u.test(v) || /\p{N}/u.test(given)) continue;
     const allowed = v.length < 4 ? 0 : v.length < 9 ? 1 : Math.min(3, Math.floor(v.length / 8));
     if (allowed && editDistance(given, v) <= allowed) return 'close';
   }

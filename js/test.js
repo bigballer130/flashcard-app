@@ -153,7 +153,8 @@
 
   const isAnswered = (item) => (item.type === 'written' ? item.response.trim() !== '' : item.response !== null);
 
-  // 'correct' | 'close' (written, small typo) | 'wrong' | 'blank'
+  // 'correct' | 'wrong' | 'blank'. Tests are strict: a written answer with any typo is wrong
+  // (it can still be overridden by hand on the results page).
   function grade(item) {
     if (!isAnswered(item)) return 'blank';
     switch (item.type) {
@@ -164,11 +165,11 @@
       case 'matching':
         return isAcceptedAnswer(item.q, item.section.options[item.response]) ? 'correct' : 'wrong';
       default:
-        return gradeWritten(item.response, item.q.answers);
+        return gradeWritten(item.response, item.q.answers) === 'correct' ? 'correct' : 'wrong';
     }
   }
 
-  const isCorrect = (item) => item.overridden || item.result === 'correct' || item.result === 'close';
+  const isCorrect = (item) => item.overridden || item.result === 'correct';
 
   function verdict(pct) {
     if (pct === 100) return ['Perfect score!', 'You got every question right. Outstanding.'];
@@ -709,15 +710,11 @@
             !ok && answerRow('Correct answer', q.answer, 'good'),
           ));
         } else {
-          const close = item.result === 'close';
-          const kind = !ok ? 'bad' : close ? 'close' : 'good';
           body.push(promptBlock(set, q), h('div', { class: 'test-answers' },
-            answerRow('Your answer', blank ? null : item.response, kind),
+            answerRow('Your answer', blank ? null : item.response, ok ? 'good' : 'bad'),
             item.result !== 'correct' && answerRow('Correct answer', q.answer, 'good'),
           ));
-          if (close) {
-            body.push(h('div', { class: 'feedback feedback--note' }, icon('edit'), 'Almost! Watch the spelling.'));
-          } else if (item.result === 'wrong') {
+          if (item.result === 'wrong') {
             body.push(h('div', { class: 'test-override' },
               item.overridden && h('span', { class: 'test-override__note' }, icon('check'), 'You marked this as correct.'),
               h('button', {
